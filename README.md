@@ -14,9 +14,12 @@ repository's weight-edit lab from a checkout you provide (`KILIX_LLM_HOME`, a
 - Builds the vendored llama.cpp for CPU or Vulkan and runs one-shot prompts or
   a chat-completions HTTP server on loopback (`kilix-llm serve`).
 - Downloads catalogued GGUF weights with resume, size and SHA-256 checks; never
-  ships weights.
+  ships GGUF weights.
 - Runs a persistent QEMU guest for a terminal coding agent (`kilix-llm vm pi`),
   served by the host GPU model ([docs/pi-vm.md](docs/pi-vm.md)).
+- Answers Kilix, Pleb and Plebian-OS questions offline from the pinned READMEs
+  (`kilix-llm helper`, a 3.9 MB bundle in [helper/](helper/README.md); no LLM,
+  no download). Built with Meta Llama 3.
 - Answers Kilix documentation questions through a prepared kilix-help-llm
   checkout (`ask-help`, experimental).
 - Carries a separate weight-edit and measurement lab under [lab/](lab/README.md).
@@ -73,6 +76,7 @@ missing runtime is then an error that names the build command.
 | `kilix-llm stack fit [--worker MODEL]... [--judge MODEL] [--ctx N] [--max-slots N] [--json]` | how many slots load and answer beside the judge on this machine |
 | `kilix-llm stack choices [--json]` | the installed models and agents a stack can use |
 | `kilix-llm vm setup/start/pi/shell/status/stop` | persistent QEMU guest, Pi sessions, and host GPU server |
+| `kilix-llm helper ask QUESTION` / `helper chat` / `helper topics [FILTER]` / `helper inspect` | offline documentation answers with pinned README line citations ([docs/helper.md](docs/helper.md)) |
 | `kilix-llm ask-help` | experimental document help through explicit local answer/ranking runs |
 
 `--gpu-layers` defaults to **0 for the 27B model** and **99 for the 4B model**.
@@ -84,7 +88,9 @@ Weights live under `$GPU_TERMINAL_HOME/kilix-llm/models/`
 (default `~/.local/gpu_terminal/kilix-llm/models/`). Override with
 `KILIX_LLM_MODELS_DIR` or `--model /path/to.gguf`. An explicit path is still
 validated against the selected `--model-id`; use the ID matching that file.
-This repository never ships weights.
+This repository never ships GGUF weights. The one bundled model is the
+helper's 3.9 MB retrieval bundle under `helper/`, which is subject to the
+Meta Llama 3 Community License ([helper/README.md](helper/README.md)).
 
 `ask-help` options and the calibrated help path are described in
 [docs/help-module.md](docs/help-module.md); the 4B GPU profile and its
@@ -202,6 +208,7 @@ Model commands use a uv virtual environment from [lab/scripts/uv-venv.sh](lab/sc
 - [docs/stack.md](docs/stack.md) — `kilix-llm stack`: several drafts at once and one judge
 - [docs/vllm-dory.md](docs/vllm-dory.md) — Dory1.0 4B NVFP4 through vLLM (`--backend vllm`, NVIDIA only)
 - [docs/pi-vm.md](docs/pi-vm.md) — the persistent QEMU guest, shared folders and agent sessions
+- [docs/helper.md](docs/helper.md) — `kilix-llm helper`: offline README answers, its bundle and its evaluation
 - [docs/help-module.md](docs/help-module.md) — `ask-help` with kilix-help-llm runs and the calibrated path
 - [docs/vendoring.md](docs/vendoring.md) — moving the llama.cpp pin and carrying patches
 - [docs/checkpoint-training-api.md](docs/checkpoint-training-api.md) — explicit checkpoint and supervised-target APIs

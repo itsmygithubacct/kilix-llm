@@ -33,3 +33,18 @@ environment in the user's data directory. The pin is in
   their own licences, delivered with each installed distribution.
 
 No model weights are included in this repository.
+
+## `helper/llama-3-help-r5b/` (Built with Meta Llama 3)
+
+The documentation helper's bundle stores questions written by Meta Llama 3 8B,
+and its question encoder was trained partly on them. The bundle is subject to
+the Meta Llama 3 Community License and its Acceptable Use Policy.
+
+- **Licence:** Meta Llama 3 Community License
+- **Notice:** Meta Llama 3 is licensed under the Meta Llama 3 Community
+  License, Copyright © Meta Platforms, Inc. All Rights Reserved.
+- **Full text:** [`helper/LICENSE-Meta-Llama-3.txt`](helper/LICENSE-Meta-Llama-3.txt)
+- **Details:** [`helper/README.md`](helper/README.md)
+
+The bundle also quotes passages from the kilix, pleb and plebian-os READMEs,
+under those projects' licences.
