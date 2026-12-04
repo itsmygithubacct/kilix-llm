@@ -84,6 +84,14 @@ Weights live under `$GPU_TERMINAL_HOME/kilix-llm/models/`
 (default `~/.local/gpu_terminal/kilix-llm/models/`). Override with
 `KILIX_LLM_MODELS_DIR` or `--model /path/to.gguf`. An explicit path is still
 validated against the selected `--model-id`; use the ID matching that file.
+When an entry is not in that directory, every command that reads weights
+(`run`, `chat`, `serve`, `path`, `verify`, `doctor`, `judge`, `stack`, `vm`)
+also looks where `kilix models install ID` puts it:
+`$KILIX_DATA_HOME/desktop-apps/assets/ID/FILE`, with `KILIX_DATA_HOME`
+defaulting to `$KILIX_STORAGE_HOME/data` and `KILIX_STORAGE_HOME` to
+`${GPU_TERMINAL_HOME:-~/.local/gpu_terminal}/kilix`, as in Kilix. That copy is
+used in place, only when it is exactly the catalogued length (`verify` still
+checks its sha256); a complete copy in kilix-llm's own directory wins.
 This repository never ships weights.
 
 `ask-help` options and the calibrated help path are described in
@@ -132,6 +140,11 @@ release's model card gives the attribution and results). Thinking mode is not
 recommended for it and is off by default; `--think` prints a warning first.
 `kilix-llm pull` refuses this id: the model wizard installs it with its licence
 notices (`kilix models install qwen-0.8b-no-loop-02`).
+
+`qwen3.5-4b-q4km` is the Q4_K_M of the same Qwen3.5-4B revision as
+`qwen3.5-4b` (2,740,937,888 bytes). It starts at 32,768 context tokens, the
+context Kilix's consumers request; `--ctx N` overrides it. The other entries
+keep 8,192 (4,096 for d3).
 
 `qwen3.5-0.8b` is the stock Qwen3.5-0.8B Q8_0 (ggml-org, 833,592,096 bytes),
 pinned by revision and sha256. A catalogue entry that names a `base` is a LoRA

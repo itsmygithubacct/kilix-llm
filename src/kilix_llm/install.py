@@ -46,7 +46,9 @@ def needed(model_id: str, override: str | None = None,
            base_override: str | None = None) -> list[Asset]:
     """What must be downloaded before `model_id` can run, adapter first, then its base.
 
-    A partial file in the model directory is resumed. A file named with
+    A partial file in the model directory is resumed. A complete copy that
+    `kilix models install` put in Kilix's content store is used, not fetched
+    again (models.installed_path). A file named with
     --model or --base that is missing or the wrong length is an error, never
     a download.
     """
@@ -69,6 +71,8 @@ def needed(model_id: str, override: str | None = None,
                 )
             continue
         path = models.model_path(entry)
+        if models.installed_path(entry) != path:
+            continue  # a complete copy from `kilix models install`, which delivered its notices
         notice = licence_file(entry, path)
         notice_size = record.get("licence", {}).get("file", {}).get("size")
         if not _complete(path, record["size"]) or (notice and not _complete(notice, notice_size)):

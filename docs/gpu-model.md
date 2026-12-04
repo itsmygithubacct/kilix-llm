@@ -8,6 +8,9 @@ is the general chat and coding option for a 6 GiB GPU. The weight file is
 8,192 context tokens and thinking off. Allow additional VRAM for the cache,
 compute buffers, and desktop; file size alone does not establish runtime fit.
 
+`qwen3.5-4b-q4km`, the Q4_K_M of the same revision (2,740,937,888 bytes),
+starts at 32,768 context tokens instead; pass `--ctx N` for another size.
+
 ```sh
 ./kilix-llm build --backend vulkan
 ./kilix-llm devices

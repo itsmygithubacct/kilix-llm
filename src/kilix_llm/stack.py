@@ -738,7 +738,7 @@ def cmd_fit(args: argparse.Namespace) -> int:
 
 def installed(model_id: str) -> bool:
     record = models.MODELS[model_id]
-    path = models.model_path(model_id)
+    path = models.installed_path(model_id)
     return (record.get("sha256") is not None and "base" not in record
             and os.path.isfile(path) and os.path.getsize(path) == record["size"])
 

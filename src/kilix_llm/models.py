@@ -190,7 +190,8 @@ MODELS = {
             "e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf"
         ),
         "publisher": "unsloth/Qwen3.5-4B-GGUF",
-        "ctx": 8192,
+        # Kilix's consumers (model wizard, OMP, Pi profile) start it at 32,768.
+        "ctx": 32768,
         "quant": "Q4_K_M",
         "n_gpu_layers": 99,
         "family": "qwen3.5",
@@ -383,6 +384,35 @@ def model_path(model_id: str = DEFAULT_MODEL_ID, override: str | None = None) ->
     return os.path.join(paths.models_dir(), spec(model_id)["file"])
 
 
+def content_asset_path(model_id: str) -> str:
+    """Where `kilix models install ID` puts the weights in Kilix's content store."""
+    return os.path.join(paths.content_assets_dir(), model_id, spec(model_id)["file"])
+
+
+def _complete(path: str, size: int) -> bool:
+    return os.path.isfile(path) and os.path.getsize(path) == size
+
+
+def installed_path(model_id: str = DEFAULT_MODEL_ID, override: str | None = None) -> str:
+    """The weight file a command reads: --model, else kilix-llm's own copy,
+    else the copy `kilix models install` made, else kilix-llm's own path.
+
+    The content-store copy is taken only when it is exactly the catalogued
+    length, so a partial or different file there is never used; nothing is
+    copied or downloaded. resolve() then checks whichever path this returns.
+    """
+    if override:
+        return override
+    own = model_path(model_id)
+    size = spec(model_id)["size"]
+    if _complete(own, size):
+        return own
+    content = content_asset_path(model_id)
+    if _complete(content, size):
+        return content
+    return own
+
+
 def wizard_install(model_id: str) -> str:
     return (
         f"Install it with the model wizard: kilix models install {model_id}. "
@@ -434,7 +464,7 @@ def base_path(model_id: str, base_override: str | None = None) -> str:
         if base_override:
             raise ModelError(f"--base applies only to an adapter; {model_id} is a full model")
         raise ModelError(f"{model_id} is a full model and has no base")
-    return base_override or model_path(base)
+    return base_override or installed_path(base)
 
 
 def _check_base(model_id: str, base_override: str | None = None) -> None:
@@ -470,7 +500,7 @@ def resolve(model_id: str = DEFAULT_MODEL_ID, override: str | None = None,
     names the base (each content asset installs into its own directory).
     """
     require_released(model_id)
-    path = model_path(model_id, override)
+    path = installed_path(model_id, override)
     record = spec(model_id)
     if record.get("wizard_only"):
         install = wizard_install(model_id)
@@ -486,8 +516,9 @@ def resolve(model_id: str = DEFAULT_MODEL_ID, override: str | None = None,
         _check_base(model_id, base_override)
         return path
     if not os.path.isfile(path):
+        looked = "" if override else f"; no complete copy at {content_asset_path(model_id)}"
         raise ModelError(
-            f"{record['title']} is not downloaded ({path} missing).\n"
+            f"{record['title']} is not downloaded ({path} missing{looked}).\n"
             f"kilix-llm does not fetch weights unless asked:  kilix-llm pull --model-id {model_id}"
         )
     actual = os.path.getsize(path)

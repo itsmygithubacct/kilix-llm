@@ -412,7 +412,7 @@ def cmd_path(args: argparse.Namespace) -> int:
         if vllm_runtime.is_vllm(args.model_id):
             print(vllm_runtime.model_dir(args.model_id, args.model))
             return 0
-        print(models.model_path(args.model_id, args.model))
+        print(models.installed_path(args.model_id, args.model))
     except models.ModelError as error:
         handle(error)
     return 0

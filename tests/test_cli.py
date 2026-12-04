@@ -12,10 +12,11 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from kilix_llm import models, paths, runtime
+from kilix_llm import install, models, paths, runtime, stack
 from kilix_llm.cli import (
     build_parser,
     chat_argv,
+    cmd_path,
     cmd_pull,
     gpu_layers,
     run_argv,
@@ -377,6 +378,99 @@ class PullTests(unittest.TestCase):
                     cmd_pull(argparse.Namespace(model_id="qwen3.5-4b"))
         self.assertEqual(raised.exception.code, 1)
         self.assertEqual(call.call_args.args[0][0], "/usr/bin/curl")
+
+
+Q4 = "qwen3.5-4b-q4km"
+
+
+class Q4ContextTests(unittest.TestCase):
+    def test_q4_starts_at_32768_unless_ctx_is_given(self) -> None:
+        self.assertEqual(models.spec(Q4)["ctx"], 32768)
+        parser = build_parser()
+        for argv in (run_argv(parser.parse_args(["run", "--model-id", Q4, "hi"]),
+                              "llama-cli", "m.gguf"),
+                     serve_argv(parser.parse_args(["serve", "--model-id", Q4]),
+                                "llama-server", "m.gguf")):
+            self.assertEqual(argv[argv.index("-c") + 1], "32768")
+        args = parser.parse_args(["run", "--model-id", Q4, "--ctx", "4096", "hi"])
+        argv = run_argv(args, "llama-cli", "m.gguf")
+        self.assertEqual(argv[argv.index("-c") + 1], "4096")
+        # Other entries keep their own catalogue context.
+        argv = run_argv(parser.parse_args(["run", "--model-id", "qwen3.5-4b", "hi"]),
+                        "llama-cli", "m.gguf")
+        self.assertEqual(argv[argv.index("-c") + 1], "8192")
+
+
+class ContentStoreTests(unittest.TestCase):
+    """Weights `kilix models install` put in Kilix's content store are used in place."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.own = os.path.join(self.tmp.name, "own")
+        self.data = os.path.join(self.tmp.name, "data")
+        os.makedirs(self.own)
+        env = mock.patch.dict(os.environ, {"KILIX_LLM_MODELS_DIR": self.own,
+                                           "KILIX_DATA_HOME": self.data})
+        env.start()
+        self.addCleanup(env.stop)
+        self.size = models.spec(Q4)["size"]
+        self.content = os.path.join(self.data, "desktop-apps", "assets", Q4,
+                                    "Qwen3.5-4B-Q4_K_M.gguf")
+
+    def write(self, path: str, size: int) -> str:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.truncate(size)
+        return path
+
+    def test_data_home_follows_kilix(self) -> None:
+        with mock.patch.dict(os.environ, {"GPU_TERMINAL_HOME": "/g"}):
+            os.environ.pop("KILIX_DATA_HOME", None)
+            os.environ.pop("KILIX_STORAGE_HOME", None)
+            self.assertEqual(paths.content_assets_dir(), "/g/kilix/data/desktop-apps/assets")
+            os.environ["KILIX_STORAGE_HOME"] = "/s"
+            self.assertEqual(paths.kilix_data_home(), "/s/data")
+            os.environ["KILIX_DATA_HOME"] = "/d"
+            self.assertEqual(models.content_asset_path(Q4),
+                             "/d/desktop-apps/assets/qwen3.5-4b-q4km/Qwen3.5-4B-Q4_K_M.gguf")
+
+    def test_complete_content_copy_is_used(self) -> None:
+        self.write(self.content, self.size)
+        self.assertEqual(models.installed_path(Q4), self.content)
+        self.assertEqual(models.resolve(Q4), self.content)
+        self.assertEqual(models.launch_files(Q4), (self.content, None))
+        self.assertEqual(install.needed(Q4), [])
+        self.assertTrue(stack.installed(Q4))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(cmd_path(argparse.Namespace(model_id=Q4, model=None)), 0)
+        self.assertEqual(out.getvalue(), self.content + "\n")
+        # verify still checks the digest of the copy it found.
+        with self.assertRaisesRegex(models.ModelError, "sha256"):
+            models.verify(Q4)
+        with mock.patch.object(models, "digest_file", return_value=models.spec(Q4)["sha256"]):
+            self.assertEqual(models.verify(Q4), self.content)
+        self.assertFalse(os.listdir(self.own), "nothing is copied into kilix-llm's store")
+
+    def test_wrong_size_content_copy_is_refused(self) -> None:
+        self.write(self.content, self.size - 1)
+        own = models.model_path(Q4)
+        self.assertEqual(models.installed_path(Q4), own)
+        with self.assertRaises(models.ModelError) as raised:
+            models.resolve(Q4)
+        self.assertIn(self.content, str(raised.exception))
+        self.assertIn("kilix-llm pull", str(raised.exception))
+        self.assertFalse(stack.installed(Q4))
+        self.assertEqual([asset.path for asset in install.needed(Q4)], [own])
+
+    def test_own_models_dir_wins_when_present(self) -> None:
+        self.write(self.content, self.size)
+        own = self.write(models.model_path(Q4), self.size)
+        self.assertEqual(models.installed_path(Q4), own)
+        self.assertEqual(models.resolve(Q4), own)
+        # --model still names the file outright.
+        self.assertEqual(models.installed_path(Q4, "/x.gguf"), "/x.gguf")
 
 
 # A catalogue entry shaped like a released adapter over the stock 0.8B. The
