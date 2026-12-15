@@ -182,6 +182,8 @@ MODELS = {
     # `qwen3.5-4b`: 0.8 GB less, for a GPU that also holds other models.
     "qwen3.5-4b-q4km": {
         "title": "Qwen3.5 4B Q4 (GPU)",
+        # Kilix shows the terms before fetching and saves the licence receipt.
+        "wizard_only": True,
         "file": "Qwen3.5-4B-Q4_K_M.gguf",
         "size": 2_740_937_888,
         "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
@@ -505,8 +507,9 @@ def resolve(model_id: str = DEFAULT_MODEL_ID, override: str | None = None,
     if record.get("wizard_only"):
         install = wizard_install(model_id)
         if not os.path.isfile(path):
+            looked = "" if override else f"; no complete copy at {content_asset_path(model_id)}"
             raise ModelError(
-                f"{record['title']} is not downloaded ({path} missing).\n{install}"
+                f"{record['title']} is not downloaded ({path} missing{looked}).\n{install}"
             )
         actual = os.path.getsize(path)
         if actual != record["size"]:

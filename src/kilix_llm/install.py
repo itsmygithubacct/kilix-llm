@@ -76,6 +76,8 @@ def needed(model_id: str, override: str | None = None,
         notice = licence_file(entry, path)
         notice_size = record.get("licence", {}).get("file", {}).get("size")
         if not _complete(path, record["size"]) or (notice and not _complete(notice, notice_size)):
+            if record.get("wizard_only"):
+                raise models.ModelError(models.wizard_install(entry))
             assets.append(Asset(entry, path, notice))
     return assets
 
@@ -119,6 +121,8 @@ def _curl(url: str, dest: str, resume: bool) -> None:
 def fetch(asset: Asset) -> None:
     """Download (resuming) one asset and its licence text, then check both digests."""
     record = asset.record
+    if record.get("wizard_only"):
+        raise models.ModelError(models.wizard_install(asset.model_id))
     os.makedirs(os.path.dirname(asset.path) or paths.models_dir(), exist_ok=True)
     if not _complete(asset.path, record["size"]):
         print(f"kilix-llm: fetching {record['file']} ({record['size']} bytes)", file=sys.stderr)

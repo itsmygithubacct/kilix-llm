@@ -460,9 +460,22 @@ class ContentStoreTests(unittest.TestCase):
         with self.assertRaises(models.ModelError) as raised:
             models.resolve(Q4)
         self.assertIn(self.content, str(raised.exception))
-        self.assertIn("kilix-llm pull", str(raised.exception))
+        self.assertIn(f"kilix models install {Q4}", str(raised.exception))
         self.assertFalse(stack.installed(Q4))
-        self.assertEqual([asset.path for asset in install.needed(Q4)], [own])
+        with self.assertRaisesRegex(models.ModelError, f"kilix models install {Q4}"):
+            install.needed(Q4)
+
+    def test_q4_requires_licence_review_before_download(self) -> None:
+        err = io.StringIO()
+        with mock.patch.object(install, "_curl") as download, redirect_stderr(err):
+            with self.assertRaises(SystemExit) as refusal:
+                cmd_pull(argparse.Namespace(model_id=Q4))
+            self.assertEqual(refusal.exception.code, 2)
+            self.assertIn(f"kilix models install {Q4}", err.getvalue())
+            with self.assertRaisesRegex(models.ModelError, f"kilix models install {Q4}"):
+                install.fetch(install.Asset(Q4, models.model_path(Q4), None))
+            download.assert_not_called()
+        self.assertFalse(os.path.exists(models.model_path(Q4)))
 
     def test_own_models_dir_wins_when_present(self) -> None:
         self.write(self.content, self.size)

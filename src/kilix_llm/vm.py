@@ -24,7 +24,8 @@ from . import guest, models, paths, runtime
 
 IMAGE_URL = "https://cloud.debian.org/images/cloud/trixie/20260831-2587/debian-13-generic-amd64-20260831-2587.qcow2"
 IMAGE_SHA512 = "5a069019420fb9441ad4f8004c661fadb747edd5662ca54a17c8f923dee7d717e21dbdaa4ba72d6fce7f920e0217f0a9af382298a7d46ed4bc9dc33ac19181b6"
-MODEL_ID = "qwen3.5-4b"
+MODEL_ID = "qwen3.5-4b-q4km"
+DEFAULT_CTX = models.spec(MODEL_ID)["ctx"]
 
 
 class VMError(runtime.RuntimeError_):
@@ -162,7 +163,7 @@ def prepare(state: Path) -> dict:
     (state / "seed/user-data").write_text(guest.cloud_config((state / "ssh_key.pub").read_text(), os.getuid(), os.getgid()))
     save(state / "seed/meta-data", {"instance-id": "kilix-pi-" + secrets.token_hex(8), "local-hostname": "kilix-pi"})
     run(["xorriso", "-as", "mkisofs", "-quiet", "-output", str(state / "seed.iso"), "-volid", "cidata", "-joliet", "-rock", str(state / "seed/user-data"), str(state / "seed/meta-data")], stdout=subprocess.DEVNULL)
-    config = {"ssh_port": free_port(), "api_port": free_port(), "cpus": 4, "memory": 4096, "ctx": 8192, "device": None}
+    config = {"ssh_port": free_port(), "api_port": free_port(), "cpus": 4, "memory": 4096, "ctx": DEFAULT_CTX, "device": None}
     save(state / "config.json", config)
     return config
 
@@ -193,7 +194,7 @@ def pi_models(port: int, ctx: int) -> dict:
         "baseUrl": f"http://10.0.2.2:{port}/v1", "api": "openai-completions",
         "apiKey": "$KILIX_LLM_API_KEY",
         "compat": {"supportsStore": False, "supportsDeveloperRole": False, "supportsReasoningEffort": False, "supportsStrictMode": False, "maxTokensField": "max_tokens"},
-        "models": [{"id": MODEL_ID, "name": "Qwen3.5 4B Q6 (host GPU)", "reasoning": False, "input": ["text"], "contextWindow": ctx, "maxTokens": 2048,
+        "models": [{"id": MODEL_ID, "name": "Qwen3.5 4B Q4_K_M (host GPU)", "reasoning": False, "input": ["text"], "contextWindow": ctx, "maxTokens": 2048,
                     "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}}],
     }}}
 
@@ -208,9 +209,15 @@ def configure_pi(state: Path, config: dict) -> Path:
     existing = read(directory / "models.json")
     existing.setdefault("providers", {})["kilix"] = pi_models(config["api_port"], config["ctx"])["providers"]["kilix"]
     save(directory / "models.json", existing)
-    if not (directory / "settings.json").exists():
-        save(directory / "settings.json", {"defaultProvider": "kilix", "defaultModel": MODEL_ID, "defaultThinkingLevel": "off",
+    settings_path = directory / "settings.json"
+    if not settings_path.exists():
+        save(settings_path, {"defaultProvider": "kilix", "defaultModel": MODEL_ID, "defaultThinkingLevel": "off",
             "compaction": {"enabled": True, "reserveTokens": 2048, "keepRecentTokens": 2048}, "branchSummary": {"reserveTokens": 2048}})
+    else:
+        settings = read(settings_path)
+        if settings.get("defaultProvider") == "kilix" and settings.get("defaultModel") == "qwen3.5-4b":
+            settings["defaultModel"] = MODEL_ID
+            save(settings_path, settings)
     instructions = directory / "AGENTS.md"
     if not instructions.exists():
         instructions.write_text("Python tasks use uv-managed Python: `uv run --managed-python --python 3.12 python ...`.\nUse uv to manage project dependencies. The persistent workspace is /persist/workspace.\n")
@@ -229,12 +236,17 @@ def healthy(config: dict, key: Path) -> bool:
 def start_server(state: Path, config: dict) -> None:
     from .cli import serve_argv
 
-    key = configure_pi(state, config)
-    if not process(state, "server"):
+    running = process(state, "server")
+    if running and config.get("server_model") != MODEL_ID:
+        raise VMError("Stop the previous model with kilix-llm vm stop before starting the Q4 profile.")
+    if not running:
         runtime.require_vendor()
-        model = models.resolve(MODEL_ID)
+        model = models.verify(MODEL_ID)
         device = runtime.select_device("vulkan", config["device"])
+    key = configure_pi(state, config)
+    if not running:
         config["device"] = device
+        config["server_model"] = MODEL_ID
         save(state / "config.json", config)
         args = argparse.Namespace(model_id=MODEL_ID, gpu_layers=99, threads=0, ctx=config["ctx"], device=device, think=False, host="127.0.0.1", port=config["api_port"])
         argv = serve_argv(args, runtime.binary("llama-server", "vulkan"), model)
@@ -400,7 +412,7 @@ def add_parser(sub) -> None:
         action.set_defaults(func=command)
         if name in ("start", "pi"):
             action.add_argument("--device", help="host Vulkan device, remembered after first start")
-            action.add_argument("--ctx", type=int, help="model context size (initial default: 8192)")
+            action.add_argument("--ctx", type=int, help=f"model context size (initial default: {DEFAULT_CTX})")
         if name == "pi":
             action.add_argument("--new-tab", action="store_true", help="open Pi in a new Kilix tab")
             action.add_argument("pi_args", nargs=argparse.REMAINDER, help="Pi arguments after --")

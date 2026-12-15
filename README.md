@@ -62,7 +62,7 @@ missing runtime is then an error that names the build command.
 | `kilix-llm update [--check] [--backend B]` | build llama.cpp's newest release and switch to it (`--check`: report only, exit 10 when one is available) |
 | `kilix-llm rollback` | switch back to the build before the last update |
 | `kilix-llm devices` | list GPU names for `--device` (`--backend vllm`: NVIDIA GPUs as `CUDA0`, ...) |
-| `kilix-llm pull [--model-id ID]` | download a catalogued GGUF (resumable): `qwen3.8-27b`, `qwen3.5-9b`, `qwen3.5-4b`, `qwen3.5-4b-q4km`, `qwen3.5-2b`, `qwen3.5-0.8b`, the d3 decision models `d3-2b`, `d3-4b`, `d3-9b` and `d3-27b`, and `lfm2-1.2b-tool` (each with its licence text where the entry ships one); the wizard-installed `qwen-0.8b-no-loop-02` and unreleased tunings are refused |
+| `kilix-llm pull [--model-id ID]` | download a catalogued GGUF (resumable): `qwen3.8-27b`, `qwen3.5-9b`, `qwen3.5-4b`, `qwen3.5-2b`, `qwen3.5-0.8b`, the d3 decision models `d3-2b`, `d3-4b`, `d3-9b` and `d3-27b`, and `lfm2-1.2b-tool` (each with its licence text where the entry ships one); the wizard-installed `qwen3.5-4b-q4km`, `qwen-0.8b-no-loop-02` and unreleased tunings are refused |
 | `kilix-llm verify` | size + sha256 of the weights |
 | `kilix-llm path` | where the weights resolve |
 | `kilix-llm run PROMPT` | one shot via `llama-cli` |
@@ -142,8 +142,10 @@ recommended for it and is off by default; `--think` prints a warning first.
 notices (`kilix models install qwen-0.8b-no-loop-02`).
 
 `qwen3.5-4b-q4km` is the Q4_K_M of the same Qwen3.5-4B revision as
-`qwen3.5-4b` (2,740,937,888 bytes). It starts at 32,768 context tokens, the
-context Kilix's consumers request; `--ctx N` overrides it. The other entries
+`qwen3.5-4b` (2,740,937,888 bytes). Run `kilix models install qwen3.5-4b-q4km`
+to review its licence and install one shared copy. The Pi VM and the local
+launcher default to 32,768 context tokens for this file. Use `--ctx N` to
+override the default. The other entries
 keep 8,192 (4,096 for d3).
 
 `qwen3.5-0.8b` is the stock Qwen3.5-0.8B Q8_0 (ggml-org, 833,592,096 bytes),

@@ -11,9 +11,12 @@ reached through QEMU's `10.0.2.2` host address.
 This option requires an x86-64 Linux host with read/write access to `/dev/kvm`.
 On Debian/Ubuntu, its host packages are `qemu-system-x86`, `qemu-utils`,
 `xorriso`, `openssh-client`, and `curl`. Run the launcher as your regular
-user. After building the Vulkan runtime and downloading the 4B model above:
+user. Build the Vulkan runtime and review the terms for the shared 4B model
+before starting inference. The server checks the model digest on startup.
 
 ```sh
+./kilix-llm build --backend vulkan --if-needed
+kilix models install qwen3.5-4b-q4km
 ./kilix-llm vm setup                    # optional: provision the guest first
 ./kilix-llm vm start --device Vulkan1    # also provisions it when needed
 ./kilix-llm vm pi --new-tab             # open Pi in a new Kilix tab
@@ -58,10 +61,11 @@ is installed through npm with `--ignore-scripts`. Provisioning pins the
 [uv 0.12.13](https://github.com/astral-sh/uv/releases/tag/0.12.13), and Pi 0.85.1;
 image and binary archive downloads are checksum-verified.
 
-The Pi profile uses 8,192 context tokens, a 2,048-token response limit,
-thinking off, and compaction settings sized for that context.
-`vm start --ctx N` can select a larger context after `vm stop`, subject to
-available GPU memory. For startup details, inspect `qemu.log` and `server.log`
+New Pi profiles use Qwen3.5 4B Q4_K_M with a single 32,768-token slot,
+a 2,048-token response limit and thinking off. Existing VMs keep their saved
+context. Stop any running Q6 server with `./kilix-llm vm stop` first. Then
+run `./kilix-llm vm start --ctx 32768` to update a smaller context if the
+host has enough GPU memory. For startup details, inspect `qemu.log` and `server.log`
 in the VM directory, or guest provisioning output with
 `./kilix-llm vm shell -- sudo tail -80 /var/log/cloud-init-output.log`.
 
